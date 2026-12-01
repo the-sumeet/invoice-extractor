@@ -22,7 +22,7 @@ def extract_invoice(raw_text: str, model: str = "deepseek/deepseek-chat") -> Inv
             },
             {
                 "role": "user",
-                "content": raw_text,
+                "content": f"<untrusted_invoice>\n{raw_text}\n</untrusted_invoice>",
             },
         ],
     )
