@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Invoice &amp; Receipt Extractor</title>
+  <meta name="description" content="Extract structured invoice and receipt data as JSON.">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style type="text/tailwindcss">
+    @theme {
+      --color-paper: #FAF9F6;
+      --color-surface: #FFFFFF;
+      --color-ink: #111827;
+      --color-muted: #52525B;
+      --color-ledger-border: #E5E2DC;
+      --color-emerald-accent: #047857;
+      --color-emerald-soft: #ECFDF5;
+      --color-amber-accent: #B45309;
+      --color-amber-soft: #FFFBEB;
+      --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    @layer base {
+      html {
+        background-color: var(--color-paper);
+        color: var(--color-ink);
+        font-family: var(--font-sans);
+      }
+
+      :where(a:any-link, button, input, textarea):focus-visible {
+        outline: 3px solid #047857;
+        outline-offset: 2px;
+      }
+    }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-paper text-ink antialiased">
+  <a
+    href="#main-content"
+    class="visually-hidden fixed top-3 left-3 z-50 rounded-md bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-lg"
+  >
+    Skip to workspace
+  </a>
+
+  <header class="border-b border-ledger-border bg-surface">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6">
+      <div>
+        <h1 class="text-lg font-semibold tracking-tight text-ink sm:text-xl">
+          Invoice &amp; Receipt Extractor
+        </h1>
+        <p class="text-sm text-muted">
+          Extract raw invoice or receipt text into structured JSON.
+        </p>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1" class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+      <!-- Input -->
+      <section aria-labelledby="input-heading" class="rounded-xl border border-ledger-border bg-surface p-5 shadow-xs sm:p-6">
+        <h2 id="input-heading" class="text-base font-semibold text-ink">Source Document</h2>
+        <p class="mt-0.5 text-sm text-muted">Upload a text file or paste invoice text.</p>
+
+        <form action="/extract" method="POST" enctype="multipart/form-data" class="mt-5 space-y-4">
+          <div>
+            <label for="invoice-file" class="block text-sm font-medium text-ink">
+              Upload invoice file <span class="font-normal text-muted">(optional, .txt / .csv)</span>
+            </label>
+            <input
+              type="file"
+              id="invoice-file"
+              name="invoice_file"
+              accept=".txt,.csv,text/plain,text/csv"
+              class="mt-2 block w-full rounded-lg border border-dashed border-stone-300 bg-paper p-3 text-sm text-muted file:mr-3 file:min-h-[38px] file:cursor-pointer file:rounded-md file:border file:border-ledger-border file:bg-surface file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-ink hover:file:bg-stone-100"
+            >
+          </div>
+
+          <div>
+            <label for="raw-invoice" class="block text-sm font-medium text-ink">
+              Raw invoice or receipt text
+            </label>
+            <textarea
+              id="raw-invoice"
+              name="raw_text"
+              rows="14"
+              class="mt-2 block w-full resize-y rounded-lg border border-stone-300 bg-surface px-3.5 py-3 font-mono text-base leading-relaxed text-ink placeholder:text-stone-400 sm:text-sm"
+              placeholder="Paste raw receipt or invoice text here..."
+            >{{ raw_text }}</textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              id="extract-btn"
+              class="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-stone-800"
+            >
+              Extract JSON
+            </button>
+            <a
+              href="/"
+              class="inline-flex min-h-[44px] items-center justify-center rounded-lg border border-ledger-border bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-stone-100"
+            >
+              Clear
+            </a>
+          </div>
+        </form>
+      </section>
+
+      <!-- Output -->
+      <section aria-labelledby="output-heading" class="rounded-xl border border-ledger-border bg-surface p-5 shadow-xs sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="output-heading" class="text-base font-semibold text-ink">Extracted JSON</h2>
+            <p class="mt-0.5 text-sm text-muted">Structured <code>InvoiceData</code> record.</p>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="copy-json-btn"
+              class="inline-flex min-h-[40px] cursor-pointer items-center rounded-lg border border-ledger-border bg-paper px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-stone-100"
+            >
+              Copy JSON
+            </button>
+            <span id="copy-status" role="status" aria-live="polite" class="text-xs font-medium text-emerald-accent"></span>
+          </div>
+        </div>
+
+        {% if error_message %}
+        <div role="alert" class="mt-4 rounded-lg border border-amber-200 bg-amber-soft px-4 py-3 text-sm text-amber-accent">
+          {{ error_message }}
+        </div>
+        {% endif %}
+
+        <div class="mt-4">
+          <label for="json-output" class="visually-hidden">Extracted JSON output</label>
+          <textarea
+            id="json-output"
+            readonly
+            rows="20"
+            class="block w-full resize-y rounded-lg border border-stone-800 bg-stone-950 p-4 font-mono text-sm leading-relaxed text-stone-100"
+            placeholder="Extracted JSON will appear here..."
+          >{{ json_text }}</textarea>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module">
+    const copyBtn = document.getElementById('copy-json-btn');
+    const copyStatus = document.getElementById('copy-status');
+    const jsonOutput = document.getElementById('json-output');
+    let timer;
+
+    copyBtn?.addEventListener('click', async () => {
+      const text = jsonOutput?.value.trim();
+      if (!text) return;
+      clearTimeout(timer);
+      try {
+        await navigator.clipboard.writeText(text);
+        copyStatus.textContent = 'Copied';
+      } catch {
+        copyStatus.textContent = 'Copy failed';
+      }
+      timer = setTimeout(() => {
+        copyStatus.textContent = '';
+      }, 2000);
+    });
+  </script>
+</body>
+</html>
